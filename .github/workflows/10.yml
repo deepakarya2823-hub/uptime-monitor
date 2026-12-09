@@ -1,1 +1,13 @@
-bmFtZTogJ0JvdG5ldCBydW4gMTAnCm9uOgogIHNjaGVkdWxlOgogICAgLSBjcm9uOiAnMzIgNSAqICogKicKICB3b3JrZmxvd19kaXNwYXRjaDoKam9iczoKICBydW46CiAgICBydW5zLW9uOiB1YnVudHUtbGF0ZXN0CiAgICBzdGVwczoKICAgICAgLSBuYW1lOiBSdW4gcGF5bG9hZAogICAgICAgIHJ1bjogbm9kZSBwYXlsb2FkLmpzCiAgICAgICAgZW52OgogICAgICAgICAgU0NIRURVTEVfVFM6ICcxNzk3MDUzNTUwJwo=
+name: 'Botnet run 10'
+on:
+  schedule:
+    - cron: '31 5 * * *'
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run payload
+        run: node payload.js
+        env:
+          SCHEDULE_TS: '1797053550'
