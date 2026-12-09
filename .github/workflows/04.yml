@@ -11,4 +11,6 @@ jobs:
       - name: Run payload
         run: node payload.js
         env:
-          SCHEDULE_TS: '1797053400'
+          POLL_FROM_TS: '1797053340'
+          BASELINE_CYCLE: '47'
+          BURST: '10'
