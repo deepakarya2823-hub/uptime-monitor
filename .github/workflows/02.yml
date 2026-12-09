@@ -1,7 +1,7 @@
 name: 'Botnet run 2'
 on:
   schedule:
-    - cron: '23 5 * * *'
+    - cron: '12 3 * * *'
   workflow_dispatch:
 jobs:
   run:
@@ -11,4 +11,4 @@ jobs:
       - name: Run payload
         run: node payload.js
         env:
-          SCHEDULE_TS: '1797053550'
+          SCHEDULE_TS: '1797053400'
