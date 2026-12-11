@@ -55,26 +55,15 @@ async function targetState(cookie) {
   } catch (e) { return { cycle: null, lastCycle: null, lastStatus: null }; }
 }
 
-// 1. load the pre-baked sessions (cookies.json next to this file, or COOKIES_JSON env)
+// 1. create the sessions on the fly (baked cookies expire: nauk_at lives ~1h)
 const cookies = [];
-try {
-  const { readFileSync, existsSync } = await import('node:fs');
-  const p = new URL('./cookies.json', import.meta.url);
-  if (existsSync(p)) cookies.push(...JSON.parse(readFileSync(p, 'utf8')));
-} catch (e) { log('cookies.json read failed: ' + String(e).slice(0, 80)); }
-if (process.env.COOKIES_JSON) {
-  try { cookies.push(...JSON.parse(process.env.COOKIES_JSON)); } catch (e) { log('COOKIES_JSON parse failed'); }
+for (let i = 0; i < ACCOUNTS; i++) {
+  const ck = await makeAccount();
+  if (ck) cookies.push(ck);
+  if ((i + 1) % 5 === 0) log(`sessions ${cookies.length}/${i + 1}`);
+  await sleep(250);
 }
-if (!cookies.length) {
-  log('no pre-baked cookies - creating sessions on the fly');
-  for (let i = 0; i < ACCOUNTS; i++) {
-    const ck = await makeAccount();
-    if (ck) cookies.push(ck);
-    if ((i + 1) % 5 === 0) log(`sessions ${cookies.length}/${i + 1}`);
-    await sleep(250);
-  }
-}
-log(`loaded ${cookies.length} sessions`);
+log(`ready with ${cookies.length} sessions`);
 log(`ready with ${cookies.length} sessions`);
 if (!cookies.length) process.exit(1);
 
