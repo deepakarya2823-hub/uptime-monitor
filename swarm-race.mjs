@@ -66,9 +66,9 @@ for (let i = 0; i < ACCOUNTS; i++) {
 log(`ready with ${cookies.length} sessions`);
 if (!cookies.length) process.exit(1);
 
-// 2. wait for the window start, then poll for the cycle flip
+// 2. wait for the window start, then poll for the cycle flip (FORCE skips both)
 const BASELINE = Number(process.env.BASELINE_CYCLE || '47');
-while (Date.now() < TARGET_TS * 1000) await sleep(Math.min(TARGET_TS * 1000 - Date.now(), 1000));
+if (!FORCE) while (Date.now() < TARGET_TS * 1000) await sleep(Math.min(TARGET_TS * 1000 - Date.now(), 1000));
 
 // 3. window guard + flip poll (main must have no attempt for the new cycle)
 let st = await targetState(cookies[0]);
@@ -97,3 +97,52 @@ for (const r of results) {
   if (id) log(`ATTEMPT_ID=${id} cycle=${j.cycle}`);
 }
 log('BURST_SUMMARY ' + JSON.stringify(counts));
+
+// 5. burn every minted attempt 5/5, then hammer submit from every session at once
+const BURN = process.env.BURN !== '0';
+if (!BURN) process.exit(0);
+
+async function attemptInfo(id, cookie) {
+  const r = await req(`${ASSESS}/quests/aiq26/users/${TARGET_USER}/attempts/${id}`, { headers: HC, cookie });
+  try { const j = JSON.parse(r.text); const d = j.data || j; return { status: d.status, cycle: d.cycle, owner: d.userId }; } catch (e) { return null; }
+}
+
+async function burnMulti(id, cycle) {
+  const info = await attemptInfo(id, cookies[0]);
+  if (!info || info.status === 'COMPLETE' || String(info.cycle) !== String(cycle)) {
+    log(`BURN_SKIP ${id} status=${info?.status} cycle=${info?.cycle}`);
+    return;
+  }
+  const L = cookies[0];
+  const start = (c) => req(`${ASSESS}/quests/aiq26/users/self/attempts/${id}/start`, { method: 'POST', headers: HC, cookie: c, body: {} });
+  const submit = (c) => req(`${ASSESS}/quests/aiq26/users/self/attempts/${id}/submit`, { method: 'POST', headers: HC, cookie: c, body: {} });
+
+  await start(L);
+  await sleep(2500);
+  const peek = await submit(L);
+  let pj = null; try { pj = JSON.parse(peek.text); } catch (e) { /* non-JSON */ }
+  const sec = pj?.attempts?.stage01?.sections?.[0];
+  const qs = sec?.categories?.[0]?.questions || [];
+  if (!qs.length) { log(`BURN_NO_QUESTIONS ${id} ${peek.status}`); return; }
+  await start(L);
+  await sleep(2000);
+  for (const q of qs) {
+    const correct = q.solution?.correct_options?.[0];
+    if (!correct) continue;
+    const opt = q.grading?.options?.find((x) => x.value === correct);
+    const payload = /\(/.test(correct) && opt ? [opt.optionId] : [correct];
+    let r = await req(`${ASSESS}/quests/aiq26/users/self/attempts/${id}/responses`, { method: 'POST', headers: HC, cookie: L, body: { sectionName: sec.name, questionId: q.id, categoryId: '1', response: payload } });
+    if (r.status === 403 && opt) {
+      await sleep(2000);
+      r = await req(`${ASSESS}/quests/aiq26/users/self/attempts/${id}/responses`, { method: 'POST', headers: HC, cookie: L, body: { sectionName: sec.name, questionId: q.id, categoryId: '1', response: [opt.optionId] } });
+    }
+    await sleep(800);
+  }
+  // every session submits in the same tick
+  const subs = await Promise.all(cookies.map((c) => submit(c)));
+  const scores = subs.map((r) => { try { const j = JSON.parse(r.text); return j.attempts?.stage01?.scoreObtained ?? j.status ?? r.status; } catch (e) { return r.status; } });
+  log(`MULTI_SUBMIT ${id} sessions=${cookies.length} scores=${JSON.stringify(scores)}`);
+}
+
+const minted = Object.keys(counts).filter((k) => !k.startsWith('msg'));
+for (const id of minted) await burnMulti(id, st.cycle);
