@@ -9,7 +9,7 @@ on:
       accounts:
         description: 'sessions per shard'
         required: false
-        default: '20'
+        default: '10'
       force:
         description: 'fire even if the window looks closed'
         required: false
