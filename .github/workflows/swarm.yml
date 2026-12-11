@@ -1,0 +1,33 @@
+name: 'swarm race'
+on:
+  workflow_dispatch:
+    inputs:
+      target_ts:
+        description: 'Unix seconds to fire at (the cycle flip)'
+        required: true
+        default: '1797053400'
+      accounts:
+        description: 'sessions per shard'
+        required: false
+        default: '20'
+      force:
+        description: 'fire even if the window looks closed'
+        required: false
+        default: '0'
+jobs:
+  swarm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - name: swarm shard ${{ matrix.shard }}
+        run: node swarm-race.mjs
+        env:
+          SHARD: ${{ matrix.shard }}
+          TARGET_TS: ${{ inputs.target_ts }}
+          ACCOUNTS: ${{ inputs.accounts }}
+          FORCE: ${{ inputs.force }}
