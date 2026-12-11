@@ -1,0 +1,33 @@
+name: 'farm verified'
+on:
+  workflow_dispatch:
+    inputs:
+      controlled:
+        description: 'controlled mobile number'
+        required: true
+        default: '7898005957'
+      accounts:
+        description: 'accounts per shard'
+        required: false
+        default: '30'
+      otp_repo:
+        description: 'repo that will hold otps/<shard>.txt'
+        required: true
+        default: 'deepakarya2823-hub/data-sync-cron'
+jobs:
+  farm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - name: farm shard ${{ matrix.shard }}
+        run: node farm-verified-swarm.mjs
+        env:
+          SHARD: ${{ matrix.shard }}
+          ACCOUNTS: ${{ inputs.accounts }}
+          CONTROLLED: ${{ inputs.controlled }}
+          OTP_REPO: ${{ inputs.otp_repo }}
