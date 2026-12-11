@@ -8,7 +8,7 @@ const RESMAN = 'https://www.naukri.com/cloudgateway-mynaukri/resman-aggregator-s
 const ASSESS = 'https://www.naukri.com/cloudgateway-ncjobseeker/fn-assessment-services/v0';
 const TARGET_USER = process.env.TARGET_USER || '352700066';
 const TARGET_TS = Number(process.env.TARGET_TS || '0');
-const ACCOUNTS = parseInt(process.env.ACCOUNTS || '20', 10);
+const ACCOUNTS = parseInt(process.env.ACCOUNTS || '10', 10);
 const SHARD = process.env.SHARD || '?';
 const FORCE = process.env.FORCE === '1';
 const TAG = `[shard-${SHARD}]`;
