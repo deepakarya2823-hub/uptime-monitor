@@ -67,23 +67,11 @@ log(`ready with ${cookies.length} sessions`);
 log(`ready with ${cookies.length} sessions`);
 if (!cookies.length) process.exit(1);
 
-// 2. wait for the window start, then poll for the cycle flip (FORCE skips both)
-const BASELINE = Number(process.env.BASELINE_CYCLE || '47');
-if (!FORCE) while (Date.now() < TARGET_TS * 1000) await sleep(Math.min(TARGET_TS * 1000 - Date.now(), 1000));
-
-// 3. window guard + flip poll (main must have no attempt for the new cycle)
-let st = await targetState(cookies[0]);
-log(`target cycle=${st.cycle} last=${st.lastCycle}/${st.lastStatus}`);
-if (!FORCE) {
-  const deadline = Date.now() + 10 * 60 * 1000;
-  while (!(Number(st.cycle) > BASELINE)) {
-    if (Date.now() > deadline) { log('NO FLIP - not firing'); process.exit(0); }
-    await sleep(2000);
-    st = await targetState(cookies[0]);
-  }
-  log(`FLIP detected cycle=${st.cycle} - firing`);
-  if (st.lastCycle && String(st.lastCycle) === String(st.cycle)) { log('WINDOW CLOSED (attempt already created) - firing anyway for the race'); }
-}
+// 2. wait for the target timestamp, then fire regardless of the cycle state:
+// the hourly hammer re-fires every hour and burns whatever new ids appear.
+while (Date.now() < TARGET_TS * 1000) await sleep(Math.min(TARGET_TS * 1000 - Date.now(), 1000));
+const st = await targetState(cookies[0]);
+log(`target cycle=${st.cycle} last=${st.lastCycle}/${st.lastStatus} - firing`);
 
 // 4. one GET per session, all issued in the same tick
 const ts = Date.now();
