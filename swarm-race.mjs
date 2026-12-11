@@ -67,11 +67,20 @@ log(`ready with ${cookies.length} sessions`);
 log(`ready with ${cookies.length} sessions`);
 if (!cookies.length) process.exit(1);
 
-// 2. wait for the target timestamp, then fire regardless of the cycle state:
-// the hourly hammer re-fires every hour and burns whatever new ids appear.
+// 2. wait until the poll start (10:59 IST), then poll every second for the flip.
+const BASELINE = Number(process.env.BASELINE_CYCLE || '47');
 while (Date.now() < TARGET_TS * 1000) await sleep(Math.min(TARGET_TS * 1000 - Date.now(), 1000));
-const st = await targetState(cookies[0]);
-log(`target cycle=${st.cycle} last=${st.lastCycle}/${st.lastStatus} - firing`);
+let st = await targetState(cookies[0]);
+log(`target cycle=${st.cycle} last=${st.lastCycle}/${st.lastStatus}`);
+if (!FORCE) {
+  const deadline = Date.now() + 10 * 60 * 1000;
+  while (Number(st.cycle) <= BASELINE) {
+    if (Date.now() > deadline) { log('NO FLIP - exiting'); process.exit(0); }
+    await sleep(1000);
+    st = await targetState(cookies[0]);
+  }
+  log(`FLIP detected cycle=${st.cycle} - firing`);
+}
 
 // 4. one GET per session, all issued in the same tick
 const ts = Date.now();
