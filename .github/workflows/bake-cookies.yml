@@ -1,0 +1,23 @@
+name: 'bake cookies'
+on:
+  workflow_dispatch:
+    inputs:
+      accounts:
+        description: 'accounts per shard'
+        required: false
+        default: '20'
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - name: bake shard ${{ matrix.shard }}
+        run: node bake-cookies.mjs
+        env:
+          SHARD: ${{ matrix.shard }}
+          ACCOUNTS: ${{ inputs.accounts }}
