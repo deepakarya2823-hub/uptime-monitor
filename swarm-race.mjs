@@ -55,6 +55,12 @@ async function targetState(cookie) {
   } catch (e) { return { cycle: null, lastCycle: null, lastStatus: null }; }
 }
 
+// the shard's own throwaway cycle state - polled at high frequency instead of main
+async function selfState(cookie) {
+  const r = await req(`${ASSESS}/quests/aiq26/users/self/overview`, { method: 'POST', headers: HC, cookie, body: {} });
+  try { const j = JSON.parse(r.text); return { cycle: j.questMeta?.ongoingCycle }; } catch (e) { return { cycle: null }; }
+}
+
 // 1. create the sessions on the fly (baked cookies expire: nauk_at lives ~1h)
 const cookies = [];
 for (let i = 0; i < ACCOUNTS; i++) {
@@ -67,19 +73,22 @@ log(`ready with ${cookies.length} sessions`);
 log(`ready with ${cookies.length} sessions`);
 if (!cookies.length) process.exit(1);
 
-// 2. wait until the poll start (10:59 IST), then poll every second for the flip.
+// 2. wait until the poll start (10:59 IST), then poll every 20ms for the flip.
 const BASELINE = Number(process.env.BASELINE_CYCLE || '47');
+const POLL_MS = Number(process.env.POLL_MS || '20');
 while (Date.now() < TARGET_TS * 1000) await sleep(Math.min(TARGET_TS * 1000 - Date.now(), 1000));
 let st = await targetState(cookies[0]);
 log(`target cycle=${st.cycle} last=${st.lastCycle}/${st.lastStatus}`);
 if (!FORCE) {
   const deadline = Date.now() + 10 * 60 * 1000;
-  while (Number(st.cycle) <= BASELINE) {
+  let self = await selfState(cookies[0]);
+  while (Number(self.cycle) <= BASELINE) {
     if (Date.now() > deadline) { log('NO FLIP - exiting'); process.exit(0); }
-    await sleep(1000);
-    st = await targetState(cookies[0]);
+    await sleep(POLL_MS);
+    self = await selfState(cookies[0]);
   }
-  log(`FLIP detected cycle=${st.cycle} - firing`);
+  st = await targetState(cookies[0]);
+  log(`FLIP detected (throwaway cycle=${self.cycle}) - firing at main cycle=${st.cycle}`);
 }
 
 // 4. one GET per session, all issued in the same tick
